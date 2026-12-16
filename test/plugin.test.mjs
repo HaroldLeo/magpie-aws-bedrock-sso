@@ -64,6 +64,23 @@ test("model metadata uses the exact Bedrock catalog entry", () => {
   assert.equal(runtimeModel("us.openai.gpt-6.1-sol", "us-west-2", meta).cost.input, 0)
 })
 
+test("modelEntry and runtimeModel agree on reasoning variants", () => {
+  const cases = [
+    ["us.anthropic.claude-opus-5-5", {}],
+    ["us.openai.gpt-6-sol", {}],
+    ["us.openai.gpt-5.4", {}],
+    ["us.anthropic.claude-opus-5-5", { "us.anthropic.claude-opus-5-5": { reasoning: false } }],
+    ["us.openai.gpt-6-sol", { "us.openai.gpt-6-sol": { reasoning: false } }],
+    ["us.anthropic.claude-3-7-sonnet", { "us.anthropic.claude-3-7-sonnet": { reasoning: true } }],
+  ]
+  for (const [id, meta] of cases) {
+    const config = modelEntry(id, "us-west-2", meta)
+    const runtime = runtimeModel(id, "us-west-2", meta)
+    assert.deepEqual(config.variants ?? {}, runtime.variants, id)
+    if (!config.reasoning) assert.equal(Object.hasOwn(config, "variants"), false, id)
+  }
+})
+
 test("sigv4 signs the scope, the session token and the body hash", () => {
   const h = signRequest(
     { method: "POST", url: "https://bedrock-runtime.us-west-2.amazonaws.com/anthropic/v1/messages", headers: { "content-type": "application/json" }, body: "{}" },
