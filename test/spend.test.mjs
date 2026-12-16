@@ -136,6 +136,23 @@ test("options are checked; budgets are optional", () => {
   assert.deepEqual([bad.weekly, bad.week, bad.refreshMs, bad.regions], [undefined, { day: 0, hour: 0 }, 15 * 60 * 1000, undefined])
 })
 
+test("options reject booleans, arrays, non-finite numbers and blank currency strings", () => {
+  for (const weeklyBudget of [true, false, [], {}, Infinity, "Infinity", "$", "   "]) {
+    const b = budgetOf({ weeklyBudget })
+    assert.equal(b.weekly, undefined, String(weeklyBudget))
+    assert.equal(b.problems.length, 1, `expected problem for weeklyBudget=${JSON.stringify(weeklyBudget)}`)
+  }
+  for (const weekResetHour of [true, false, [], Infinity, "   ", "$7"]) {
+    const b = budgetOf({ weekResetHour })
+    assert.equal(b.week.hour, 0, JSON.stringify(weekResetHour))
+    assert.equal(b.problems.length, 1, `expected problem for weekResetHour=${JSON.stringify(weekResetHour)}`)
+  }
+  assert.equal(budgetOf({ refreshMinutes: Infinity }).refreshMs, 15 * 60 * 1000)
+  assert.equal(budgetOf({ refreshMinutes: Infinity }).problems.length, 1)
+  assert.equal(budgetOf({ weekResetDay: ["mon"] }).week.day, 0)
+  assert.equal(budgetOf({ weekResetDay: ["mon"] }).problems.length, 1)
+})
+
 test("no budget is the default, and the package's suggestion sets none", async () => {
   const { readFile } = await import("node:fs/promises")
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"))
